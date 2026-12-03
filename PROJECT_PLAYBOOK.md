@@ -52,3 +52,8 @@
 * **Run Flash-Sale Spike (`k6`):** `docker run --rm -i --network host grafana/k6 run - < loadtest.js`
 * **PromQL Throughput (RPS):** `sum(rate(http_requests_total{namespace="pulseorder"}[1m]))`
 * **PromQL CPU Cores Used:** `sum(rate(container_cpu_usage_seconds_total{namespace="pulseorder", container="api"}[1m]))`
+
+### Issue 6: TCP Connection Reset by Peer (`hostPort` Node Mismatch)
+* **Symptom:** `curl -v` and `k6` connected to `127.0.0.1:80` and immediately failed with `Recv failure: Connection reset by peer` (`0 B` received), even though ArgoCD showed `Synced / Healthy` and `HTTPScaledObject` was `Ready`.
+* **Root Cause:** `kubectl get pods -n ingress-nginx -o wide` revealed `ingress-nginx-controller` was scheduled on `kind-worker`, whereas `kind-cluster.yaml` only mapped host port `80` (`extraPortMappings`) to `kind-control-plane`. Traffic entering `kind-control-plane:80` hit a closed port and returned an immediate TCP `RST`.
+* **Resolution:** Pinned `ingress-nginx-controller` to `kubernetes.io/hostname: kind-control-plane` via `kubectl patch deployment` and recycled the pod, immediately restoring L7 Ingress routing.
