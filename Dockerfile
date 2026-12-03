@@ -4,7 +4,8 @@ COPY app/requirements.txt .
 RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 FROM python:3.12-slim
-RUN groupadd -g 10001 appgroup && useradd -u 10001 -g appgroup -s /sbin/nologin appuser
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/* && \
+    groupadd -g 10001 appgroup && useradd -u 10001 -g appgroup -s /sbin/nologin appuser
 WORKDIR /app
 COPY --from=builder /install /usr/local
 COPY app/ ./app/
