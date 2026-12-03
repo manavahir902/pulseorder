@@ -3,7 +3,7 @@ name: DevSecOps CI & Image Build
 on:
   push:
     branches: [ main ]
-    paths: [ 'app/**', 'tests/**', 'Dockerfile' ]
+    paths: [ 'app/**', 'tests/**', 'Dockerfile', '.github/workflows/**' ]
 
 permissions:
   contents: read
