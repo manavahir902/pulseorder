@@ -6,14 +6,14 @@ image:
 finops:
   minReplicas: 0
   maxReplicas: 10
-  scaledownPeriod: 30
+  scaledownPeriod: 300
   targetPendingRequests: 50
   resources:
     requests:
       cpu: 50m
       memory: 64Mi
     limits:
-      cpu: 250m
+      cpu: 500m
       memory: 128Mi
 
 ingress:

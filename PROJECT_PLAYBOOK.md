@@ -57,3 +57,8 @@
 * **Symptom:** `curl -v` and `k6` connected to `127.0.0.1:80` and immediately failed with `Recv failure: Connection reset by peer` (`0 B` received), even though ArgoCD showed `Synced / Healthy` and `HTTPScaledObject` was `Ready`.
 * **Root Cause:** `kubectl get pods -n ingress-nginx -o wide` revealed `ingress-nginx-controller` was scheduled on `kind-worker`, whereas `kind-cluster.yaml` only mapped host port `80` (`extraPortMappings`) to `kind-control-plane`. Traffic entering `kind-control-plane:80` hit a closed port and returned an immediate TCP `RST`.
 * **Resolution:** Pinned `ingress-nginx-controller` to `kubernetes.io/hostname: kind-control-plane` via `kubectl patch deployment` and recycled the pod, immediately restoring L7 Ingress routing.
+
+### Issue 7: High Scale-from-Zero Cold-Start Latency (~7s)
+* **Symptom:** Requests hitting a scaled-to-zero deployment (`X-Keda-Http-Cold-Start: true`) took ~7 seconds before returning `200 OK`, and `scaledownPeriod: 30` caused frequent scale-down thrashing.
+* **Root Cause:** Default `readinessProbe` (`initialDelaySeconds: 2`, `periodSeconds: 5`) delayed pod readiness marking long after Uvicorn booted, while a tight `250m` CPU limit throttled Python startup imports.
+* **Resolution:** Tuned `readinessProbe` to `initialDelaySeconds: 0` and `periodSeconds: 1`, raised burst CPU limit to `500m` (keeping reserved FinOps `requests` at `50m`), and increased `scaledownPeriod` to `300s`, cutting cold-start latency to ~1s while preserving `$0` idle compute.
