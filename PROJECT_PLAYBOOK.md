@@ -62,3 +62,8 @@
 * **Symptom:** Requests hitting a scaled-to-zero deployment (`X-Keda-Http-Cold-Start: true`) took ~7 seconds before returning `200 OK`, and `scaledownPeriod: 30` caused frequent scale-down thrashing.
 * **Root Cause:** Default `readinessProbe` (`initialDelaySeconds: 2`, `periodSeconds: 5`) delayed pod readiness marking long after Uvicorn booted, while a tight `250m` CPU limit throttled Python startup imports.
 * **Resolution:** Tuned `readinessProbe` to `initialDelaySeconds: 0` and `periodSeconds: 1`, raised burst CPU limit to `500m` (keeping reserved FinOps `requests` at `50m`), and increased `scaledownPeriod` to `300s`, cutting cold-start latency to ~1s while preserving `$0` idle compute.
+
+### Issue 8: 30s–70s Request Stall from `ExternalName` Ingress Service & ArgoCD Replica Drift
+* **Symptom:** `curl` requests stalled for 32s–70s before returning `200 OK`, and ArgoCD syncs rotated ReplicaSets mid-test.
+* **Root Cause:** (1) Kubernetes `Service` type `ExternalName` forces Ingress-NGINX to bypass native Endpoint IP routing and perform repeated external DNS lookups, causing CoreDNS timeouts inside `kind`. (2) Hardcoding `replicas: 0` in the Deployment manifest caused ArgoCD to fight KEDA's autoscaler during GitOps syncs.
+* **Resolution:** Removed the static `replicas` field from `app.yaml` so KEDA retains sole ownership of scaling, and replaced the `ExternalName` service with a headless `Service` + `Endpoints` mapping directly to `keda-add-ons-http-interceptor-proxy`'s ClusterIP, dropping warm response latency to `< 15ms`.

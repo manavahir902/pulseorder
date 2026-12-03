@@ -5,7 +5,6 @@ metadata:
   labels:
     app: pulseorder-api
 spec:
-  replicas: 0
   selector:
     matchLabels:
       app: pulseorder-api
