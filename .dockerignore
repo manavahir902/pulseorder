@@ -1,0 +1,6 @@
+.git
+.github
+helm
+tests
+__pycache__
+*.yaml
