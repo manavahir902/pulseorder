@@ -1,4 +1,4 @@
-# PulseOrder — Production DevSecOps, GitOps & FinOps Platform
+# PulseOrder - Production DevSecOps, GitOps & FinOps Platform
 
 A cloud-native flash-sale order processing API engineered for **zero idle compute cost (`$0` at rest)** and **high-concurrency horizontal load balancing** on multi-node Kubernetes (`kind`).
 
