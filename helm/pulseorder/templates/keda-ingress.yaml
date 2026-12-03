@@ -21,7 +21,7 @@ spec:
     requestRate:
       granularity: 1s
       targetValue: {{ .Values.finops.targetPendingRequests }}
-      window: 1m
+      window: 15s
 ---
 apiVersion: v1
 kind: Service

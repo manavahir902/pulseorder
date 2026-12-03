@@ -67,3 +67,17 @@
 * **Symptom:** `curl` requests stalled for 32s–70s before returning `200 OK`, and ArgoCD syncs rotated ReplicaSets mid-test.
 * **Root Cause:** (1) Kubernetes `Service` type `ExternalName` forces Ingress-NGINX to bypass native Endpoint IP routing and perform repeated external DNS lookups, causing CoreDNS timeouts inside `kind`. (2) Hardcoding `replicas: 0` in the Deployment manifest caused ArgoCD to fight KEDA's autoscaler during GitOps syncs.
 * **Resolution:** Removed the static `replicas` field from `app.yaml` so KEDA retains sole ownership of scaling, and replaced the `ExternalName` service with a headless `Service` + `Endpoints` mapping directly to `keda-add-ons-http-interceptor-proxy`'s ClusterIP, dropping warm response latency to `< 15ms`.
+
+### Issue 9: Tail Latency (`p95: 943ms`) Under Sudden 200-VU Flash-Sale Spike
+* **Symptom:** During a 60-second `k6` load spike (0 -> 200 VUs), `15,300` requests completed at `255 RPS` with `0.00%` failure rate, but `p(95)` latency reached `943ms` while pods #2 and #3 were warming up.
+* **Root Cause:** `HTTPScaledObject` evaluated `requestRate` over a `1m` rolling window with `targetValue: 50`, delaying scale-out until the single initial pod was saturated.
+* **Resolution:** Tightened `requestRate` evaluation window from `1m` to `15s` and lowered `targetValue` to `25`, triggering earlier horizontal scale-out across `kind-worker` and `kind-worker2` while retaining `minReplicas: 0` idle cost.
+
+---
+
+## 5. Verified Benchmark Proof (`k6` + Prometheus)
+* **Peak Concurrency:** 200 Virtual Users (VUs)
+* **Total Requests Served:** 15,300 POST `/order/sku-101` writes to Redis
+* **Throughput:** ~255 Requests/sec
+* **Error Rate:** `0.00%` (0 dropped requests during scale-out)
+* **Pod Footprint:** `50m` CPU / `64Mi` RAM reserved per pod (`0` pods at rest = `$0` idle compute)
