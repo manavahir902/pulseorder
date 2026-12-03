@@ -1,0 +1,20 @@
+image:
+  repository: ghcr.io/manavahir902/pulseorder
+  tag: "8a36729498f23c951eac751aca992a22e5816e8a"
+  pullPolicy: IfNotPresent
+
+finops:
+  minReplicas: 0
+  maxReplicas: 10
+  scaledownPeriod: 30
+  targetPendingRequests: 50
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 128Mi
+
+ingress:
+  host: pulseorder.local

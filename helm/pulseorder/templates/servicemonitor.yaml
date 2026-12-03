@@ -1,0 +1,14 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: pulseorder-metrics
+  labels:
+    release: monitoring
+spec:
+  selector:
+    matchLabels:
+      app: pulseorder-api
+  endpoints:
+  - port: http
+    path: /metrics
+    interval: 5s

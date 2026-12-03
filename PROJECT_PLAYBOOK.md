@@ -1,0 +1,54 @@
+# PulseOrder: Production DevSecOps, GitOps & FinOps Capstone
+
+## 1. Resume-Ready Bullet Points
+* **Architected an end-to-end DevSecOps & GitOps platform** on a multi-node Kubernetes (`kind`) cluster using **GitHub Actions, ArgoCD, Helm, Ingress-NGINX, KEDA, and Prometheus/Grafana**.
+* **Enforced automated shift-left security gates** in CI with **Gitleaks** (secret detection), **Bandit** (SAST), **Pytest**, and **Trivy** (blocking `HIGH`/`CRITICAL` OS & Python CVEs before immutable Git-SHA image pushes to **GHCR**).
+* **Engineered FinOps scale-to-zero autoscaling** using **KEDA HTTP Add-on** and tight resource quotas (`50m` CPU / `64Mi` RAM per pod), cutting idle compute cost to **$0** while bursting to 10 load-balanced pods across worker nodes during traffic spikes.
+* **Built full-stack observability** with custom FastAPI Prometheus instrumentation, `ServiceMonitor` scraping, and **k6** flash-sale load tests measuring requests per vCPU-second and p95 latency.
+
+---
+
+## 2. Architecture & Tech Stack
+* **Application:** Python 3.12 (FastAPI + Uvicorn) + Redis 7.4 (in-memory atomic counters) + `prometheus-fastapi-instrumentator`.
+* **Container Hardening:** Multi-stage `python:3.12-slim` build, runtime OS security patching (`apt-get upgrade`), non-root execution (`uid 10001`), dropped Linux capabilities (`drop: ["ALL"]`), `RuntimeDefault` seccomp profile.
+* **Traffic & Load Balancing:** `Host: pulseorder.local` -> **Ingress-NGINX** (L7 Reverse Proxy on host port 80) -> **KEDA HTTP Interceptor** (queues cold-start traffic while waking pods from `0 -> 1`) -> **Kubernetes ClusterIP Service** -> Pods spread across `kind-worker` and `kind-worker2` via `topologySpreadConstraints`.
+* **CI/CD & GitOps:** GitHub Actions (CI) builds & scans image -> pushes `ghcr.io/manavahir902/pulseorder:<git-sha>` -> **ArgoCD** auto-syncs & self-heals Helm manifests into the `pulseorder` namespace.
+
+---
+
+## 3. Real-World Problems & Solutions Log (Interview Stories)
+
+### Issue 1: Host Port Binding Collision During Multi-Node Cluster Creation
+* **Symptom:** `kind create cluster` failed with `failed to bind host port 0.0.0.0:80/tcp: address already in use`.
+* **Root Cause:** Host `nginx` held port `80` and `pihole-FTL` held port `443`.
+* **Resolution:** Diagnosed listening sockets via `sudo ss -tlnp`, stopped host `nginx` to free port `80`, and remapped `kind`'s secondary `extraPortMappings` to host port `8443` so local DNS (`pihole-FTL`) remained unaffected.
+
+### Issue 2: Kubernetes CRD 262 KB Annotation Size Overflow
+* **Symptom:** `kubectl apply` failed on ArgoCD's `applicationsets.argoproj.io` CRD with `metadata.annotations: Too long: may not be more than 262144 bytes`.
+* **Root Cause:** Client-side `kubectl apply` serializes the entire manifest into `kubectl.kubernetes.io/last-applied-configuration`, exceeding etcd's 256 KB annotation limit.
+* **Resolution:** Applied manifests using `kubectl apply --server-side --force-conflicts`, delegating field-management tracking to the Kubernetes API server.
+
+### Issue 3: CI Test Runner Module Resolution Failure
+* **Symptom:** `pytest` failed during collection with `ModuleNotFoundError: No module named 'app'`.
+* **Root Cause:** Running `pytest` directly omitted the repository root from `sys.path`.
+* **Resolution:** Added `app/__init__.py` and updated the CI runner to invoke `python -m pytest -v`.
+
+### Issue 4: Trivy Security Gate Blocking Vulnerable Base OS & Python Packages
+* **Symptom:** `build-scan-push` failed intentionally at the Trivy gate due to 1 `HIGH` OS CVE (`libzstd1` `CVE-2026-124851`) and 3 `HIGH` Python CVEs in `starlette 0.41.3`.
+* **Root Cause:** Base `python:3.12-slim` image shipped with an unpatched `libzstd1` package, and pinned `fastapi==0.115.6` resolved an outdated `starlette` version.
+* **Resolution:** Bumped `fastapi>=0.135.0` and `starlette>=1.3.1` in `requirements.txt`, and added `apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*` in the `Dockerfile` runtime stage, achieving `0` HIGH/CRITICAL CVEs.
+
+### Issue 5: GHCR Registry Push Denied (`403 Forbidden`)
+* **Symptom:** `docker push ghcr.io/...` failed with `error from registry: denied` despite `packages: write` in the workflow YAML.
+* **Root Cause:** Repository-level GitHub Actions workflow permissions defaulted to read-only `GITHUB_TOKEN`.
+* **Resolution:** Enabled **Read and write permissions** under `Settings -> Actions -> General -> Workflow permissions` and re-ran the failed job.
+
+---
+
+## 4. Live Demo & Verification Commands
+* **Check ArgoCD Sync:** `kubectl get applications -n argocd`
+* **Verify Scale-to-Zero Idle State:** `kubectl get pods -n pulseorder` (`pulseorder-api` shows `0` pods when idle)
+* **Test Cold-Start & Load Balancing:** `for i in {1..6}; do curl -s -H "Host: pulseorder.local" http://localhost/whoami; echo; done`
+* **Run Flash-Sale Spike (`k6`):** `docker run --rm -i --network host grafana/k6 run - < loadtest.js`
+* **PromQL Throughput (RPS):** `sum(rate(http_requests_total{namespace="pulseorder"}[1m]))`
+* **PromQL CPU Cores Used:** `sum(rate(container_cpu_usage_seconds_total{namespace="pulseorder", container="api"}[1m]))`

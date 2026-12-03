@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pulseorder-redis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pulseorder-redis
+  template:
+    metadata:
+      labels:
+        app: pulseorder-redis
+    spec:
+      containers:
+      - name: redis
+        image: redis:7.4-alpine
+        ports:
+        - containerPort: 6379
+        resources:
+          requests:
+            cpu: 25m
+            memory: 32Mi
+          limits:
+            cpu: 100m
+            memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pulseorder-redis
+spec:
+  selector:
+    app: pulseorder-redis
+  ports:
+  - port: 6379
+    targetPort: 6379
