@@ -17,3 +17,6 @@ A cloud-native flash-sale order processing API engineered for **zero idle comput
 * **Peak Resource Usage:** `~250 MB` RAM and `< 0.30` vCPU cores total across all scaled pods
 
 See [`PROJECT_PLAYBOOK.md`](./PROJECT_PLAYBOOK.md) for the complete root-cause troubleshooting log and interview walkthrough.
+
+<img width="1257" height="493" alt="image" src="https://github.com/user-attachments/assets/ce79957f-8267-47b1-87f8-d057101267c8" />
+
